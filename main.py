@@ -144,3 +144,94 @@ def scan_markets():
 
 if __name__ == "__main__":
     scan_markets()
+def test_candles():
+    print("\n" + "=" * 45)
+    print("DARIUSH-I CANDLE DATA TEST")
+    print("=" * 45)
+
+    symbol = "BTCIRT"
+    intervals = {
+        "1": 60,
+        "5": 300,
+        "15": 900,
+        "60": 3600
+    }
+
+    now = int(datetime.now(timezone.utc).timestamp())
+
+    for resolution, seconds in intervals.items():
+        try:
+            url = (
+                "https://apiv2.nobitex.ir/market/udf/history"
+                f"?symbol={symbol}"
+                f"&resolution={resolution}"
+                f"&to={now}"
+                "&countback=30"
+            )
+
+            request = urllib.request.Request(
+                url,
+                headers={"User-Agent": "DARIUSH-I/1.0"}
+            )
+
+            with urllib.request.urlopen(
+                request, timeout=TIMEOUT
+            ) as response:
+                data = json.loads(
+                    response.read().decode("utf-8")
+                )
+
+            if data.get("s") != "ok":
+                print(f"{resolution} MIN: NO DATA")
+                continue
+
+            times = data.get("t", [])
+            opens = data.get("o", [])
+            highs = data.get("h", [])
+            lows = data.get("l", [])
+            closes = data.get("c", [])
+            volumes = data.get("v", [])
+
+            lengths = [
+                len(times), len(opens), len(highs),
+                len(lows), len(closes), len(volumes)
+            ]
+
+            if not lengths[0] or len(set(lengths)) != 1:
+                print(f"{resolution} MIN: INVALID DATA")
+                continue
+
+            closed = [
+                i for i, t in enumerate(times)
+                if t + seconds <= now
+            ]
+
+            if not closed:
+                print(f"{resolution} MIN: NO CLOSED CANDLE")
+                continue
+
+            i = closed[-1]
+
+            print(f"\nTIMEFRAME: {resolution} MIN")
+            print("Symbol:", symbol)
+            print("Candles received:", len(times))
+            print("Last closed candle:")
+            print("Time:", datetime.fromtimestamp(
+                times[i], timezone.utc
+            ).isoformat())
+            print("Open:", opens[i])
+            print("High:", highs[i])
+            print("Low:", lows[i])
+            print("Close:", closes[i])
+            print("Volume:", volumes[i])
+            print("STATUS: SUCCESS")
+
+        except Exception as error:
+            print(f"{resolution} MIN ERROR:", str(error))
+
+    print("\nCANDLE TEST COMPLETED")
+    print("NO REAL TRADES WERE EXECUTED.")
+
+
+if __name__ == "__main__":
+    test_candles()
